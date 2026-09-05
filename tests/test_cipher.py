@@ -1,0 +1,165 @@
+import logging
+from typing import NotRequired, TypedDict
+
+import pytest
+
+from feistelcipher import FeistelCipher, FeistelConfig
+
+ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+OLD_KEY = b"This key is a sentence that does not need to be secret."
+NEW_KEY = b"This key is a sentence for static that does not need to be secret."
+
+
+class ConfigOptions(TypedDict):
+    chunk_bits: tuple[int, ...]
+    alphabet: str
+    output_length: int
+    secret_key: bytes
+    rounds: NotRequired[int]
+    chunk_warn_ratio: NotRequired[float]
+    chunk_error_ratio: NotRequired[float]
+
+
+class ConfigOverrides(TypedDict, total=False):
+    chunk_bits: tuple[int, ...]
+    alphabet: str
+    output_length: int
+    secret_key: bytes
+    rounds: int
+    chunk_warn_ratio: float
+    chunk_error_ratio: float
+
+
+def configurations() -> list[FeistelConfig]:
+    return [
+        FeistelConfig(
+            chunk_bits=(24,), alphabet=ALPHABET, output_length=5, secret_key=OLD_KEY
+        ),
+        FeistelConfig(
+            chunk_bits=(11, 19), alphabet=ALPHABET, output_length=6, secret_key=NEW_KEY
+        ),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("chunks", "text"),
+    [
+        ((0,), "6SERU"),
+        ((1,), "72KTL"),
+        ((123456,), "AQ1FD"),
+        ((16777215,), "1EJVJ"),
+        ((0, 0), "3CPFQR"),
+        ((1, 1), "M1KVX8"),
+        ((42, 12345), "MWS8HC"),
+        ((2047, 524287), "JHC79T"),
+    ],
+)
+def test_vectors(chunks: tuple[int, ...], text: str) -> None:
+    cipher = FeistelCipher(configurations())
+    assert cipher.encode(*chunks, encoding_length=len(text)) == text
+    assert cipher.decode(text, num_chunks=len(chunks)) == chunks
+
+
+def test_noncanonical() -> None:
+    cipher = FeistelCipher(configurations())
+    assert cipher.decode("ZZZZZ", num_chunks=1) == (9289569,)
+    assert cipher.decode("ZZZZZZ", num_chunks=2) == (1203, 93017)
+    assert cipher.encode(9289569, encoding_length=5) != "ZZZZZ"
+
+
+def test_small_domain_bijection() -> None:
+    cipher = FeistelCipher(
+        [
+            FeistelConfig(
+                chunk_bits=(2, 2), alphabet="01", output_length=4, secret_key=b""
+            )
+        ]
+    )
+    texts = {cipher.encode(i, j, encoding_length=4) for i in range(4) for j in range(4)}
+    assert len(texts) == 16
+    assert {cipher.decode(text, num_chunks=2) for text in texts} == {
+        (i, j) for i in range(4) for j in range(4)
+    }
+
+
+def test_wide_surrogates_and_zero_width() -> None:
+    config = FeistelConfig(
+        chunk_bits=(0, 520), alphabet="0\ud800😀1", output_length=260, secret_key=b"key"
+    )
+    cipher = FeistelCipher([config])
+    value = (1 << 519) + 12345
+    text = cipher.encode(0, value, encoding_length=260)
+    assert len(text) == 260
+    assert cipher.decode(text, num_chunks=2) == (0, value)
+    with pytest.raises(ValueError):
+        cipher.encode(1, value, encoding_length=260)
+
+
+def test_errors_and_selection() -> None:
+    config = configurations()[0]
+    cipher = FeistelCipher()
+    with pytest.raises(ValueError):
+        cipher.encode(1, encoding_length=5)
+    cipher.add_config(config)
+    with pytest.raises(ValueError):
+        cipher.add_config(config)
+    for value in (-1, 1 << 24):
+        with pytest.raises(ValueError):
+            cipher.encode(value, encoding_length=5)
+    with pytest.raises(ValueError):
+        cipher.decode("00000", num_chunks=1)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"chunk_bits": ()},
+        {"chunk_bits": (-1, 3)},
+        {"chunk_bits": (3,)},
+        {"alphabet": "aa"},
+        {"alphabet": "a"},
+        {"output_length": 3},
+        {"rounds": 3},
+        {"rounds": 100},
+        {"chunk_warn_ratio": 0},
+        {"chunk_error_ratio": 1.1},
+        {"chunk_warn_ratio": 0.9, "chunk_error_ratio": 0.8},
+        {"chunk_bits": (100,)},
+    ],
+)
+def test_invalid_config(overrides: ConfigOverrides) -> None:
+    options: ConfigOptions = {
+        "chunk_bits": (4,),
+        "alphabet": "0123456789",
+        "output_length": 4,
+        "secret_key": b"key",
+    }
+    options.update(overrides)
+    with pytest.raises(ValueError):
+        FeistelConfig(**options)
+
+
+def test_logging_before_validation(caplog: pytest.LogCaptureFixture) -> None:
+    config = FeistelConfig(
+        chunk_bits=(4, 4),
+        alphabet="0123456789",
+        output_length=4,
+        secret_key=b"secret",
+        description="test",
+        chunk_warn_ratio=0.5,
+        chunk_error_ratio=0.75,
+    )
+    cipher = FeistelCipher([config])
+    with caplog.at_level(logging.WARNING):
+        cipher.encode(8, 12, encoding_length=4)
+        with pytest.raises(ValueError):
+            cipher.encode(16, 0, encoding_length=4)
+    assert [record.levelno for record in caplog.records] == [
+        logging.WARNING,
+        logging.ERROR,
+        logging.ERROR,
+    ]
+    assert all(
+        "secret" not in record.message and "test" in record.message
+        for record in caplog.records
+    )
