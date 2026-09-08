@@ -1,6 +1,7 @@
 """Deterministic reversible integer identifiers backed by Rust."""
 
 import logging
+import sys
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
@@ -86,7 +87,7 @@ class FeistelCipher:
             raise TypeError("chunks must be integers")
         if not isinstance(encoding_length, int):
             raise TypeError("encoding_length must be an integer")
-        if encoding_length < 0:
+        if not 0 <= encoding_length <= sys.maxsize:
             raise ValueError("invalid encoding length")
         output, error, events = self._cipher.encode(
             [format(max(0, chunk), "x") for chunk in chunks], encoding_length
@@ -121,8 +122,8 @@ class FeistelCipher:
         """Decode an identifier to a tuple; invalid characters or missing formats raise ValueError."""
         if not isinstance(encoded, str) or not isinstance(num_chunks, int):
             raise TypeError("encoded must be a string and num_chunks an integer")
-        if num_chunks < 0:
-            raise ValueError("num_chunks must be nonnegative")
+        if not 0 <= num_chunks <= sys.maxsize:
+            raise ValueError("invalid num_chunks")
         return tuple(
             int(chunk, 16)
             for chunk in self._cipher.decode(

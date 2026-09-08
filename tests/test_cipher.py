@@ -108,6 +108,10 @@ def test_errors_and_selection() -> None:
             cipher.encode(value, encoding_length=5)
     with pytest.raises(ValueError):
         cipher.decode("00000", num_chunks=1)
+    with pytest.raises(ValueError):
+        cipher.encode(1, encoding_length=1 << 100)
+    with pytest.raises(ValueError):
+        cipher.decode("00000", num_chunks=1 << 100)
 
 
 @pytest.mark.parametrize(
