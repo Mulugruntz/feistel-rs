@@ -1,13 +1,22 @@
 [project]
 name = "feistelcipher"
 version = "0.1.0"
-description = "Add your description here"
+description = "Reversible integer identifier encoding with a Rust extension"
 readme = "README.md"
 authors = [
     { name = "Samuel Giffard", email = "samuel@giffard.co" }
 ]
 requires-python = ">=3.14"
 dependencies = []
+
+[dependency-groups]
+dev = [
+    "maturin>=1.8,<2",
+    "pytest>=8,<10",
+    "pytest-cov>=6,<8",
+    "ruff>=0.11,<1",
+    "ty>=0.0.1",
+]
 
 [tool.maturin]
 module-name = "feistelcipher._core"
@@ -20,3 +29,12 @@ cache-keys = [{ file = "pyproject.toml" }, { file = "src/**/*.rs" }, { file = "C
 [build-system]
 requires = ["maturin>=1.0,<2.0"]
 build-backend = "maturin"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["feistelcipher"]
+
+[tool.coverage.report]
+fail_under = 80

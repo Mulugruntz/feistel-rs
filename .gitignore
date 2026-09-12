@@ -1,1 +1,7 @@
 .idea/
+target/
+dist/
+.coverage
+__pycache__/
+*.pyd
+*.so

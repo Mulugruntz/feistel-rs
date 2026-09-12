@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ['3.14']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - run: uv sync --python ${{ matrix.python }}
+      - run: uv run ruff format --check src/feistelcipher tests
+      - run: uv run ruff check src/feistelcipher tests
+      - run: uv run ty check src/feistelcipher tests
+      - run: uv run pytest --cov=feistelcipher --cov-report=term-missing
+      - run: uv build
+      - name: Install and test the wheel outside the source tree
+        shell: bash
+        run: |
+          wheel=$(find "$GITHUB_WORKSPACE/dist" -name '*.whl' -print -quit)
+          cd "$RUNNER_TEMP"
+          uv run --no-project --python ${{ matrix.python }} --with "$wheel" --with pytest python -m pytest "$GITHUB_WORKSPACE/tests/test_packaging.py" --import-mode=importlib
+      - name: Install and test the source distribution outside the source tree
+        shell: bash
+        run: |
+          sdist=$(find "$GITHUB_WORKSPACE/dist" -name '*.tar.gz' -print -quit)
+          cd "$RUNNER_TEMP"
+          uv run --no-project --python ${{ matrix.python }} --with "$sdist" --with pytest python -m pytest "$GITHUB_WORKSPACE/tests/test_packaging.py" --import-mode=importlib
+
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy, llvm-tools-preview
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - run: cargo llvm-cov --fail-under-lines 80
