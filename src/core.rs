@@ -8,16 +8,41 @@ use num_bigint::BigUint;
 use num_traits::{One, ToPrimitive, Zero};
 use sha2::Sha256;
 
-/// Cipher format settings. Alphabet entries are Unicode code points, including surrogates.
+/// Settings that define an identifier format.
+///
+/// Keep every setting, especially `secret_key`, unchanged to decode identifiers
+/// created with this format. Chunk widths are ordered from the most-significant
+/// chunk to the least-significant chunk.
 #[derive(Clone)]
 pub struct Config {
+    /// Bit width of each chunk, in most-significant-first order.
+    ///
+    /// The list must be nonempty and its total must be positive and even.
     pub chunk_bits: Vec<usize>,
+    /// Distinct Unicode code points used as the output alphabet.
+    ///
+    /// Must contain at least two code points. Surrogate values are allowed.
     pub alphabet: Vec<u32>,
+    /// Number of alphabet code points in an encoded identifier.
+    ///
+    /// Must be at least four, and the alphabet raised to this length must have
+    /// enough capacity for the entire block described by `chunk_bits`.
     pub output_length: usize,
+    /// Secret key used by the deterministic round function.
+    ///
+    /// This value is redacted from the `Debug` representation.
     pub secret_key: Vec<u8>,
+    /// Number of Feistel rounds; valid values are from 4 through 99.
     pub rounds: u8,
+    /// Human-readable label copied into capacity reports; do not put secrets here.
     pub description: String,
+    /// Utilization ratio at which warning-level capacity reports begin.
+    ///
+    /// Must be positive and no greater than `chunk_error_ratio`.
     pub chunk_warn_ratio: f64,
+    /// Utilization ratio at which error-level capacity reports begin.
+    ///
+    /// Must be at most 1.0 and no less than `chunk_warn_ratio`.
     pub chunk_error_ratio: f64,
 }
 
@@ -36,24 +61,39 @@ impl fmt::Debug for Config {
     }
 }
 
-/// Errors for invalid settings or inputs; never includes key material.
+/// Errors for invalid settings or inputs.
+///
+/// Error values never include secret key material.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
+    /// A format setting violates a configuration requirement.
     InvalidConfig(&'static str),
+    /// Another format already uses the same output-length and chunk-count key.
     DuplicateConfig {
+        /// Number of code points in the identifier.
         output_length: usize,
+        /// Number of integer chunks in the format.
         num_chunks: usize,
     },
+    /// No format is registered for the requested output length and chunk count.
     MissingConfig {
+        /// Number of code points in the identifier.
         output_length: usize,
+        /// Number of integer chunks in the format.
         num_chunks: usize,
     },
+    /// An input integer does not fit the width assigned to its chunk.
     ChunkOutOfRange {
+        /// Zero-based chunk position in most-significant-first order.
         index: usize,
+        /// Configured bit width of the chunk.
         width: usize,
     },
+    /// An encoded code point does not occur in the selected alphabet.
     InvalidCharacter {
+        /// Zero-based position in the encoded identifier.
         index: usize,
+        /// Unicode code point found at that position.
         code_point: u32,
     },
 }
@@ -66,22 +106,41 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// Severity of a capacity event.
+/// Log severity assigned to a [`CapacityEvent`].
+///
+/// `Error` describes the configured capacity threshold only. It is not by
+/// itself an [`Error`] from the cipher and does not necessarily prevent encoding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Severity {
+    /// The chunk reached the warning threshold but not the error threshold.
     Warning,
+    /// The chunk reached the error threshold.
     Error,
 }
 
-/// A pre-validation capacity report for a single chunk.
+/// Diagnostic capacity report for one input chunk.
+///
+/// The report is produced when the chunk reaches or exceeds a configured
+/// utilization threshold. Utilization is `value / 2^width`; if both configured
+/// thresholds are reached, only the error-severity report is produced. Reports
+/// are passed to the encoding callback before chunk-width validation, so an
+/// error-severity report can be followed by an out-of-range error. A report is
+/// not itself an encoding error.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CapacityEvent {
+    /// Zero-based chunk position in most-significant-first order.
     pub index: usize,
+    /// Nonnegative input integer for this chunk.
     pub value: BigUint,
+    /// Configured bit width of this chunk.
     pub width: usize,
+    /// Chunk value divided by `2^width`.
     pub utilization: f64,
+    /// Configured ratio that triggered this report.
     pub threshold: f64,
+    /// Human-readable configuration label copied from [`Config::description`].
     pub description: String,
+    /// Threshold severity; this is diagnostic and independent of encode success.
     pub severity: Severity,
 }
 
@@ -142,6 +201,14 @@ pub struct Cipher {
 
 impl Cipher {
     /// Validate and register configurations, rejecting duplicate selection keys.
+    ///
+    /// Configurations are selected by `(output_length, number of chunks)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidConfig`] if any configuration is invalid, or
+    /// [`Error::DuplicateConfig`] if two configurations have the same selection
+    /// key.
     pub fn new(configs: Vec<Config>) -> Result<Self, Error> {
         let mut cipher = Self::default();
         for config in configs {
@@ -151,6 +218,11 @@ impl Cipher {
     }
 
     /// Validate and register one configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidConfig`] if the configuration is invalid, or
+    /// [`Error::DuplicateConfig`] if its selection key is already registered.
     pub fn add_config(&mut self, config: Config) -> Result<(), Error> {
         config.validate()?;
         let key = (config.output_length, config.chunk_bits.len());
@@ -173,7 +245,27 @@ impl Cipher {
             })
     }
 
-    /// Encode chunks to Unicode code points, reporting capacity events before range validation.
+    /// Encode chunks as Unicode code points.
+    ///
+    /// Selects the configuration by `encoding_length` and `chunks.len()`. For
+    /// every chunk at or above a capacity threshold, `report` receives a
+    /// [`CapacityEvent`]. Events are reported in chunk order before values are
+    /// checked against their configured widths. An event with
+    /// [`Severity::Error`] is only a diagnostic; encoding can still succeed if
+    /// the values fit their widths.
+    ///
+    /// # Arguments
+    ///
+    /// * `chunks` - Integer values in most-significant-first order.
+    /// * `encoding_length` - Number of output code points; also part of the
+    ///   configuration selection key.
+    /// * `report` - Callback for threshold reports. It is not called when no
+    ///   threshold is reached or when no matching configuration exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::MissingConfig`] if no configuration matches, or
+    /// [`Error::ChunkOutOfRange`] if a value does not fit its configured width.
     pub fn encode<F: FnMut(CapacityEvent)>(
         &self,
         chunks: &[BigUint],
@@ -229,7 +321,23 @@ impl Cipher {
         Ok(output)
     }
 
-    /// Decode Unicode code points; noncanonical values are reduced modulo the block size.
+    /// Decode Unicode code points into integer chunks.
+    ///
+    /// Selects a configuration by `encoded.len()` and `num_chunks`. Noncanonical
+    /// strings whose numeric value exceeds the block domain are accepted and
+    /// reduced modulo the block size; re-encoding may therefore produce a
+    /// different string.
+    ///
+    /// # Arguments
+    ///
+    /// * `encoded` - Identifier code points to decode.
+    /// * `num_chunks` - Number of integer chunks to return.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::MissingConfig`] if no configuration matches, or
+    /// [`Error::InvalidCharacter`] if a code point is not in the selected
+    /// alphabet.
     pub fn decode(&self, encoded: &[u32], num_chunks: usize) -> Result<Vec<BigUint>, Error> {
         let config = self.config(encoded.len(), num_chunks)?;
         let digits: HashMap<u32, usize> = config

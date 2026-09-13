@@ -51,10 +51,22 @@ from `FeistelError`, which inherits from `ValueError` for compatibility with
 existing `ValueError` handlers. Incompatible argument types raise `TypeError`.
 Decode returns a tuple even for one chunk.
 
-Before encoding, each chunk at or above its error threshold is reported via
-Python logging at error level; otherwise a chunk at or above its warning
-threshold is reported at warning level. Reporting precedes range validation.
-Decode emits no capacity logs. Do not put secret keys in descriptions or logs.
+Before encoding, the cipher checks each chunk's capacity utilization, meaning
+the chunk value divided by `2` raised to that chunk's configured width. A
+capacity report (sometimes called an event) is a diagnostic record for one
+chunk that has reached a configured threshold. It includes the zero-based
+chunk index, value, width, utilization, threshold, and configuration
+description. Python does not return these records: it writes them to the
+`feistelcipher` logger. A chunk that reaches the error threshold gets an
+error-level log; otherwise, one that reaches the warning threshold gets a
+warning-level log. Threshold checks are inclusive, and the error threshold
+takes precedence if both are reached.
+
+An error-level capacity log is not itself an exception and does not mean that
+encoding failed. Capacity reports are written before the cipher checks whether
+each value fits its configured width, so an out-of-range chunk can produce an
+error-level log and then raise `FeistelEncodeError`. Decoding emits no capacity
+logs. Do not put secret keys in descriptions or logs.
 
 ## Format evolution and security
 
