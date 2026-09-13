@@ -1,9 +1,16 @@
 import logging
-from typing import NotRequired, TypedDict
+from typing import Any, NotRequired, TypedDict, cast
 
 import pytest
 
-from feistelcipher import FeistelCipher, FeistelConfig
+from feistelcipher import (
+    FeistelCipher,
+    FeistelConfig,
+    FeistelConfigError,
+    FeistelDecodeError,
+    FeistelEncodeError,
+    FeistelError,
+)
 
 ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 OLD_KEY = b"This key is a sentence that does not need to be secret."
@@ -98,20 +105,42 @@ def test_wide_surrogates_and_zero_width() -> None:
 def test_errors_and_selection() -> None:
     config = configurations()[0]
     cipher = FeistelCipher()
-    with pytest.raises(ValueError):
+    with pytest.raises(FeistelConfigError):
         cipher.encode(1, encoding_length=5)
+    with pytest.raises(FeistelConfigError):
+        cipher.decode("00000", num_chunks=1)
     cipher.add_config(config)
-    with pytest.raises(ValueError):
+    with pytest.raises(FeistelConfigError):
         cipher.add_config(config)
     for value in (-1, 1 << 24):
-        with pytest.raises(ValueError):
+        with pytest.raises(FeistelEncodeError):
             cipher.encode(value, encoding_length=5)
-    with pytest.raises(ValueError):
+    with pytest.raises(FeistelDecodeError):
         cipher.decode("00000", num_chunks=1)
-    with pytest.raises(ValueError):
+    with pytest.raises(FeistelEncodeError):
         cipher.encode(1, encoding_length=1 << 100)
-    with pytest.raises(ValueError):
+    with pytest.raises(FeistelDecodeError):
         cipher.decode("00000", num_chunks=1 << 100)
+
+
+def test_domain_exception_hierarchy_and_invalid_inputs() -> None:
+    assert issubclass(FeistelError, ValueError)
+    assert issubclass(FeistelConfigError, FeistelError)
+    assert issubclass(FeistelEncodeError, FeistelError)
+    assert issubclass(FeistelDecodeError, FeistelError)
+
+    with pytest.raises(TypeError):
+        FeistelConfig(
+            chunk_bits=cast(Any, ("1",)),
+            alphabet="01",
+            output_length=4,
+            secret_key=b"key",
+        )
+    cipher = FeistelCipher()
+    with pytest.raises(TypeError):
+        cipher.encode(cast(Any, "1"), encoding_length=4)
+    with pytest.raises(TypeError):
+        cipher.decode(cast(Any, 1), num_chunks=1)
 
 
 @pytest.mark.parametrize(
@@ -139,7 +168,7 @@ def test_invalid_config(overrides: ConfigOverrides) -> None:
         "secret_key": b"key",
     }
     options.update(overrides)
-    with pytest.raises(ValueError):
+    with pytest.raises(FeistelConfigError):
         FeistelConfig(**options)
 
 
@@ -156,7 +185,7 @@ def test_logging_before_validation(caplog: pytest.LogCaptureFixture) -> None:
     cipher = FeistelCipher([config])
     with caplog.at_level(logging.WARNING):
         cipher.encode(8, 12, encoding_length=4)
-        with pytest.raises(ValueError):
+        with pytest.raises(FeistelEncodeError):
             cipher.encode(16, 0, encoding_length=4)
     assert [record.levelno for record in caplog.records] == [
         logging.WARNING,

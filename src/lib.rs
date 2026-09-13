@@ -4,8 +4,13 @@ use num_bigint::BigUint;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
+pyo3::create_exception!(_core, FeistelError, PyValueError);
+pyo3::create_exception!(_core, FeistelConfigError, FeistelError);
+pyo3::create_exception!(_core, FeistelEncodeError, FeistelError);
+pyo3::create_exception!(_core, FeistelDecodeError, FeistelError);
+
 type Event = (usize, String, usize, f64, f64, String, bool);
-type EncodeResult = (Option<Vec<u32>>, Option<String>, Vec<Event>);
+type EncodeResult = (Option<Vec<u32>>, Option<Py<PyAny>>, Vec<Event>);
 
 #[pyclass]
 struct NativeCipher {
@@ -44,15 +49,20 @@ impl NativeCipher {
                 chunk_warn_ratio,
                 chunk_error_ratio,
             })
-            .map_err(|error| PyValueError::new_err(error.to_string()))
+            .map_err(|error| FeistelConfigError::new_err(error.to_string()))
     }
 
-    fn encode(&self, chunks: Vec<String>, encoding_length: usize) -> PyResult<EncodeResult> {
+    fn encode(
+        &self,
+        py: Python<'_>,
+        chunks: Vec<String>,
+        encoding_length: usize,
+    ) -> PyResult<EncodeResult> {
         let chunks: Vec<BigUint> = chunks
             .iter()
             .map(|value| BigUint::parse_bytes(value.as_bytes(), 16).ok_or(()))
             .collect::<Result<_, _>>()
-            .map_err(|_| PyValueError::new_err("invalid chunk"))?;
+            .map_err(|_| FeistelEncodeError::new_err("invalid chunk"))?;
         let mut events = Vec::new();
         let result = self.cipher.encode(&chunks, encoding_length, |event| {
             events.push((
@@ -67,7 +77,18 @@ impl NativeCipher {
         });
         Ok(match result {
             Ok(output) => (Some(output), None, events),
-            Err(error) => (None, Some(error.to_string()), events),
+            Err(error) => {
+                let message = error.to_string();
+                let exception = match error {
+                    core::Error::MissingConfig { .. } => FeistelConfigError::new_err(message),
+                    _ => FeistelEncodeError::new_err(message),
+                };
+                (
+                    None,
+                    Some(exception.value(py).clone().into_any().unbind()),
+                    events,
+                )
+            }
         })
     }
 
@@ -75,12 +96,28 @@ impl NativeCipher {
         self.cipher
             .decode(&encoded, num_chunks)
             .map(|chunks| chunks.iter().map(|chunk| chunk.to_str_radix(16)).collect())
-            .map_err(|error| PyValueError::new_err(error.to_string()))
+            .map_err(|error| match error {
+                core::Error::MissingConfig { .. } => FeistelConfigError::new_err(error.to_string()),
+                _ => FeistelDecodeError::new_err(error.to_string()),
+            })
     }
 }
 
 #[pymodule]
 fn _core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<NativeCipher>()?;
+    module.add("FeistelError", module.py().get_type::<FeistelError>())?;
+    module.add(
+        "FeistelConfigError",
+        module.py().get_type::<FeistelConfigError>(),
+    )?;
+    module.add(
+        "FeistelEncodeError",
+        module.py().get_type::<FeistelEncodeError>(),
+    )?;
+    module.add(
+        "FeistelDecodeError",
+        module.py().get_type::<FeistelDecodeError>(),
+    )?;
     Ok(())
 }

@@ -43,10 +43,13 @@ greater than zero and at most one, with warning at most error.
 
 `FeistelCipher` accepts a sequence of configurations, or can be
 created empty and extended with `add_config`. Configurations are selected by
-output length and chunk count. Duplicate or missing configurations, invalid
-configuration values, invalid encoded characters, and out-of-range chunks
-raise `ValueError`; incompatible argument types raise `TypeError`. Decode
-returns a tuple even for one chunk.
+output length and chunk count. Invalid or duplicate configuration values and
+missing selected formats raise `FeistelConfigError`. Invalid encoded characters
+and invalid decode lengths raise `FeistelDecodeError`; invalid encode lengths
+and out-of-range chunks raise `FeistelEncodeError`. These errors all inherit
+from `FeistelError`, which inherits from `ValueError` for compatibility with
+existing `ValueError` handlers. Incompatible argument types raise `TypeError`.
+Decode returns a tuple even for one chunk.
 
 Before encoding, each chunk at or above its error threshold is reported via
 Python logging at error level; otherwise a chunk at or above its warning
