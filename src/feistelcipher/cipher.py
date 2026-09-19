@@ -3,93 +3,23 @@
 import logging
 import sys
 from collections.abc import Iterable
-from dataclasses import dataclass, field
 
+from feistelcipher._config import FeistelConfig as DataclassConfig
+from feistelcipher._config import FeistelConfigProtocol, register_config
 from feistelcipher._core import (
-    FeistelConfigError,
     FeistelDecodeError,
     FeistelEncodeError,
     NativeCipher,
 )
 
+try:
+    from feistelcipher._pydantic_config import FeistelConfig
+except ModuleNotFoundError as error:
+    if error.name != "pydantic":
+        raise
+    FeistelConfig = DataclassConfig
+
 _logger = logging.getLogger("feistelcipher")
-
-
-@dataclass(frozen=True)
-class FeistelConfig:
-    """Describe the format used to encode and decode a group of integer chunks.
-
-    Keep every setting, especially the secret key, unchanged to decode
-    identifiers produced with this configuration. Chunk widths are ordered
-    from the most-significant chunk to the least-significant chunk.
-
-    Attributes:
-        chunk_bits: Nonnegative bit width for each chunk, in most-significant-
-            first order. The widths must have a positive, even total.
-        alphabet: String of distinct Unicode code points used for the encoded
-            identifier. It must contain at least two characters.
-        output_length: Number of alphabet characters in each identifier. It
-            must be at least four and provide enough capacity for all chunks.
-        secret_key: Bytes used by the deterministic round function. Keep it
-            private and unchanged when decoding existing identifiers.
-        rounds: Number of Feistel rounds, from 4 through 99. Defaults to 4.
-        description: Human-readable label included in capacity log records;
-            do not put secrets here. Defaults to an empty string.
-        chunk_warn_ratio: Utilization ratio at which a chunk starts producing
-            warning-level logs. Defaults to 1.0.
-        chunk_error_ratio: Utilization ratio at which a chunk starts producing
-            error-level logs. Defaults to 1.0.
-
-    Raises:
-        TypeError: If a field has an incompatible Python type.
-        FeistelConfigError: If the values do not describe a valid format.
-    """
-
-    chunk_bits: tuple[int, ...]
-    alphabet: str
-    output_length: int
-    secret_key: bytes = field(repr=False)
-    rounds: int = 4
-    description: str = ""
-    chunk_warn_ratio: float = 1.0
-    chunk_error_ratio: float = 1.0
-
-    def __post_init__(self) -> None:
-        """Validate the settings and store chunk widths as an immutable tuple."""
-        if not isinstance(self.chunk_bits, (tuple, list)):
-            raise TypeError("chunk_bits must be a sequence of integers")
-        if not all(isinstance(width, int) for width in self.chunk_bits):
-            raise TypeError("chunk widths must be integers")
-        if not isinstance(self.alphabet, str) or not isinstance(self.description, str):
-            raise TypeError("alphabet and description must be strings")
-        if not isinstance(self.secret_key, bytes):
-            raise TypeError("secret_key must be bytes")
-        if not isinstance(self.output_length, int) or not isinstance(self.rounds, int):
-            raise TypeError("output_length and rounds must be integers")
-        if (
-            any(width < 0 for width in self.chunk_bits)
-            or self.output_length < 0
-            or not 4 <= self.rounds <= 99
-        ):
-            raise FeistelConfigError("invalid width, output length or rounds")
-        object.__setattr__(self, "chunk_bits", tuple(self.chunk_bits))
-        try:
-            self._register(NativeCipher())
-        except OverflowError as error:
-            raise FeistelConfigError("configuration value too large") from error
-
-    def _register(self, cipher: NativeCipher) -> None:
-        """Register these settings with a native cipher instance."""
-        cipher.add_config(
-            list(self.chunk_bits),
-            [ord(char) for char in self.alphabet],
-            self.output_length,
-            self.secret_key,
-            self.rounds,
-            self.description,
-            self.chunk_warn_ratio,
-            self.chunk_error_ratio,
-        )
 
 
 class FeistelCipher:
@@ -100,7 +30,7 @@ class FeistelCipher:
     created with them still need to be decoded.
     """
 
-    def __init__(self, configs: Iterable[FeistelConfig] = ()) -> None:
+    def __init__(self, configs: Iterable[FeistelConfigProtocol] = ()) -> None:
         """Create a cipher and register its initial configurations.
 
         Args:
@@ -108,7 +38,8 @@ class FeistelCipher:
                 cipher that can be populated with :meth:`add_config`.
 
         Raises:
-            TypeError: If an item is not a :class:`FeistelConfig`.
+            TypeError: If an item does not provide the required fields or has
+                a field of an incompatible type.
             FeistelConfigError: If a configuration is invalid or duplicates
                 another configuration's output-length and chunk-count key.
         """
@@ -116,20 +47,31 @@ class FeistelCipher:
         for config in configs:
             self.add_config(config)
 
-    def add_config(self, config: FeistelConfig) -> None:
+    def add_config(self, config: FeistelConfigProtocol) -> None:
         """Register a format configuration.
 
         Args:
             config: Format to add to this cipher.
 
         Raises:
-            TypeError: If ``config`` is not a :class:`FeistelConfig`.
+            TypeError: If ``config`` lacks a required field or has a field of
+                an incompatible type.
             FeistelConfigError: If the format is invalid or its output-length
                 and chunk-count key is already registered.
         """
-        if not isinstance(config, FeistelConfig):
-            raise TypeError("config must be a FeistelConfig")
-        config._register(self._cipher)
+        if not isinstance(config, FeistelConfigProtocol):
+            raise TypeError("config must provide all FeistelConfigProtocol fields")
+        validated = DataclassConfig(
+            config.chunk_bits,
+            config.alphabet,
+            config.output_length,
+            config.secret_key,
+            config.rounds,
+            config.description,
+            config.chunk_warn_ratio,
+            config.chunk_error_ratio,
+        )
+        register_config(validated, self._cipher)
 
     def encode(self, *chunks: int, encoding_length: int) -> str:
         """Encode integer chunks as a deterministic identifier.
