@@ -19,10 +19,12 @@ jobs:
         with:
           toolchain: stable
       - run: uv sync --python ${{ matrix.python }}
-      - run: uv run ruff format --check src/feistelcipher tests
-      - run: uv run ruff check src/feistelcipher tests
-      - run: uv run ty check src/feistelcipher tests
-      - run: uv run pytest --cov=feistelcipher --cov-report=term-missing
+      - run: uv run --no-sync pytest --cov=feistelcipher --cov-report=term-missing
+      - run: uv sync --python ${{ matrix.python }} --extra pydantic
+      - run: uv run --no-sync ruff format --check src/feistelcipher tests
+      - run: uv run --no-sync ruff check src/feistelcipher tests
+      - run: uv run --no-sync ty check src/feistelcipher tests
+      - run: uv run --no-sync pytest --cov=feistelcipher --cov-report=term-missing
       - run: uv build
       - name: Install and test the wheel outside the source tree
         shell: bash

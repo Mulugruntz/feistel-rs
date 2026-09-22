@@ -14,6 +14,15 @@ with `python -m pip install feistelcipher`, or install a locally built wheel
 with `python -m pip install path/to/feistelcipher.whl`. No release is currently
 promised, and installation from source also needs Rust.
 
+Pydantic integration is optional: install `feistelcipher[pydantic]` to use
+Pydantic 2. When Pydantic is importable, `FeistelConfig` is a frozen Pydantic
+`BaseModel`; otherwise it is a frozen dataclass. Both accept the same arguments,
+perform the same configuration checks, and hide the key in their representation.
+Direct construction uses the same domain exceptions in either case. Pydantic's
+`model_validate` wraps invalid values in its own `ValidationError`.
+Only a missing Pydantic package triggers the fallback; a broken Pydantic install
+is not silently ignored.
+
 ## Intended usage
 
 This example uses a toy format with two chunks and a four-character alphabet:
@@ -50,6 +59,12 @@ and out-of-range chunks raise `FeistelEncodeError`. These errors all inherit
 from `FeistelError`, which inherits from `ValueError` for compatibility with
 existing `ValueError` handlers. Incompatible argument types raise `TypeError`.
 Decode returns a tuple even for one chunk.
+
+`FeistelCipher` also accepts any object implementing `FeistelConfigProtocol`:
+provide all eight configuration attributes shown above, including the fields
+with defaults. No inheritance or private registration method is required. The
+cipher validates a snapshot of the fields on registration, so later changes to
+the original object do not alter registered formats.
 
 Before encoding, the cipher checks each chunk's capacity utilization, meaning
 the chunk value divided by `2` raised to that chunk's configured width. A
@@ -90,10 +105,12 @@ Install `uv`, a Rust toolchain, and Python 3.14, then run:
 
 ```sh
 uv sync --python 3.14
-uv run ruff format --check src/feistelcipher tests
-uv run ruff check src/feistelcipher tests
-uv run ty check src/feistelcipher tests
 uv run pytest --cov=feistelcipher --cov-report=term-missing
+uv sync --python 3.14 --extra pydantic
+uv run --no-sync ruff format --check src/feistelcipher tests
+uv run --no-sync ruff check src/feistelcipher tests
+uv run --no-sync ty check src/feistelcipher tests
+uv run --no-sync pytest --cov=feistelcipher --cov-report=term-missing
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
