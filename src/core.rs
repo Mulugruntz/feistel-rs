@@ -100,7 +100,31 @@ pub enum Error {
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{self:?}")
+        match self {
+            Self::InvalidConfig(message) => write!(f, "Invalid Feistel configuration: {message}."),
+            Self::DuplicateConfig {
+                output_length,
+                num_chunks,
+            } => write!(
+                f,
+                "A format with output length {output_length} and {num_chunks} chunks is already registered."
+            ),
+            Self::MissingConfig {
+                output_length,
+                num_chunks,
+            } => write!(
+                f,
+                "No format is registered for output length {output_length} and {num_chunks} chunks."
+            ),
+            Self::ChunkOutOfRange { index, width } => write!(
+                f,
+                "Chunk at position {index} (zero-based, most-significant first) does not fit its configured width of {width} bits."
+            ),
+            Self::InvalidCharacter { index, code_point } => write!(
+                f,
+                "Invalid character U+{code_point:04X} at position {index} (zero-based) is not in the selected alphabet."
+            ),
+        }
     }
 }
 
@@ -145,7 +169,7 @@ pub struct CapacityEvent {
 }
 
 impl Config {
-    fn validate(&self) -> Result<(), Error> {
+    pub(crate) fn validate(&self) -> Result<(), Error> {
         if self.chunk_bits.is_empty() {
             return Err(Error::InvalidConfig("chunk_bits must not be empty"));
         }
@@ -179,13 +203,12 @@ impl Config {
         {
             return Err(Error::InvalidConfig("invalid capacity ratios"));
         }
-        // Compare without narrowing the exponent to u32.
+        // Compare exactly without allocating an integer sized by the width.
         let base = BigUint::from(self.alphabet.len());
         let mut capacity = BigUint::one();
-        let target = BigUint::one() << bits;
         for _ in 0..self.output_length {
             capacity *= &base;
-            if capacity >= target {
+            if capacity.bits() > bits as u64 {
                 return Ok(());
             }
         }
@@ -593,5 +616,14 @@ mod tests {
         let encoded = cipher.encode(&input, 104, |e| events.push(e)).unwrap();
         assert!(events.is_empty());
         assert_eq!(cipher.decode(&encoded, 2).unwrap(), input);
+    }
+
+    #[test]
+    fn impossible_huge_width_does_not_allocate_the_width_sized_target() {
+        let settings = config(&[1usize << 60], 4, b"key");
+        assert!(matches!(
+            Cipher::new(vec![settings]),
+            Err(Error::InvalidConfig("alphabet has insufficient capacity"))
+        ));
     }
 }

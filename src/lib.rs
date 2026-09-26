@@ -103,9 +103,36 @@ impl NativeCipher {
     }
 }
 
+#[pyfunction]
+#[allow(clippy::too_many_arguments)]
+fn _validate_config(
+    chunk_bits: Vec<usize>,
+    alphabet: Vec<u32>,
+    output_length: usize,
+    secret_key: Vec<u8>,
+    rounds: u8,
+    description: String,
+    chunk_warn_ratio: f64,
+    chunk_error_ratio: f64,
+) -> PyResult<()> {
+    core::Config {
+        chunk_bits,
+        alphabet,
+        output_length,
+        secret_key,
+        rounds,
+        description,
+        chunk_warn_ratio,
+        chunk_error_ratio,
+    }
+    .validate()
+    .map_err(|error| FeistelConfigError::new_err(error.to_string()))
+}
+
 #[pymodule]
 fn _core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<NativeCipher>()?;
+    module.add_function(wrap_pyfunction!(_validate_config, module)?)?;
     module.add("FeistelError", module.py().get_type::<FeistelError>())?;
     module.add(
         "FeistelConfigError",

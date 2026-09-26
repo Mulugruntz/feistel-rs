@@ -11,6 +11,17 @@ class FeistelEncodeError(FeistelError):
 class FeistelDecodeError(FeistelError):
     """Invalid decoding length or encoded character."""
 
+def _validate_config(
+    chunk_bits: list[int],
+    alphabet: list[int],
+    output_length: int,
+    secret_key: bytes,
+    rounds: int,
+    description: str,
+    chunk_warn_ratio: float,
+    chunk_error_ratio: float,
+) -> None: ...
+
 class NativeCipher:
     """Low-level native cipher used internally by the Python wrapper."""
 

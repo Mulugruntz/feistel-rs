@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
 from feistelcipher._core import FeistelConfigError, NativeCipher
+from feistelcipher._core import _validate_config as _validate_native_config
 
 
 @runtime_checkable
@@ -30,6 +31,83 @@ class FeistelConfigProtocol(Protocol):
     def chunk_warn_ratio(self) -> float: ...
     @property
     def chunk_error_ratio(self) -> float: ...
+
+
+@dataclass(frozen=True)
+class _ConfigSnapshot:
+    chunk_bits: tuple[int, ...]
+    alphabet: str
+    output_length: int
+    secret_key: bytes = field(repr=False)
+    rounds: int = 4
+    description: str = ""
+    chunk_warn_ratio: float = 1.0
+    chunk_error_ratio: float = 1.0
+
+
+def _snapshot_config(config: FeistelConfigProtocol) -> _ConfigSnapshot:
+    """Check Python field types and copy configuration values immutably."""
+    chunk_bits = config.chunk_bits
+    alphabet = config.alphabet
+    output_length = config.output_length
+    secret_key = config.secret_key
+    rounds = config.rounds
+    description = config.description
+    chunk_warn_ratio = config.chunk_warn_ratio
+    chunk_error_ratio = config.chunk_error_ratio
+
+    if not isinstance(chunk_bits, (tuple, list)):
+        raise TypeError("chunk_bits must be a sequence of integers")
+    chunk_bits = tuple(chunk_bits)
+    if not all(isinstance(width, int) for width in chunk_bits):
+        raise TypeError("chunk widths must be integers")
+    if not isinstance(alphabet, str) or not isinstance(description, str):
+        raise TypeError("alphabet and description must be strings")
+    if not isinstance(secret_key, bytes):
+        raise TypeError("secret_key must be bytes")
+    if not isinstance(output_length, int) or not isinstance(rounds, int):
+        raise TypeError("output_length and rounds must be integers")
+    if not isinstance(chunk_warn_ratio, (int, float)) or not isinstance(
+        chunk_error_ratio, (int, float)
+    ):
+        raise TypeError("capacity ratios must be numbers")
+    if (
+        any(width < 0 for width in chunk_bits)
+        or output_length < 0
+        or not 4 <= rounds <= 99
+    ):
+        raise FeistelConfigError("invalid width, output length or rounds")
+    try:
+        chunk_warn_ratio = float(chunk_warn_ratio)
+        chunk_error_ratio = float(chunk_error_ratio)
+    except OverflowError as error:
+        raise FeistelConfigError("configuration value too large") from error
+
+    return _ConfigSnapshot(
+        chunk_bits,
+        alphabet,
+        output_length,
+        secret_key,
+        rounds,
+        description,
+        chunk_warn_ratio,
+        chunk_error_ratio,
+    )
+
+
+def _native_config_args(
+    config: _ConfigSnapshot,
+) -> tuple[list[int], list[int], int, bytes, int, str, float, float]:
+    return (
+        list(config.chunk_bits),
+        [ord(char) for char in config.alphabet],
+        config.output_length,
+        config.secret_key,
+        config.rounds,
+        config.description,
+        config.chunk_warn_ratio,
+        config.chunk_error_ratio,
+    )
 
 
 @dataclass(frozen=True)
@@ -67,38 +145,28 @@ class FeistelConfig:
 
     def __post_init__(self) -> None:
         """Validate settings and store chunk widths as an immutable tuple."""
-        if not isinstance(self.chunk_bits, (tuple, list)):
-            raise TypeError("chunk_bits must be a sequence of integers")
-        if not all(isinstance(width, int) for width in self.chunk_bits):
-            raise TypeError("chunk widths must be integers")
-        if not isinstance(self.alphabet, str) or not isinstance(self.description, str):
-            raise TypeError("alphabet and description must be strings")
-        if not isinstance(self.secret_key, bytes):
-            raise TypeError("secret_key must be bytes")
-        if not isinstance(self.output_length, int) or not isinstance(self.rounds, int):
-            raise TypeError("output_length and rounds must be integers")
-        if (
-            any(width < 0 for width in self.chunk_bits)
-            or self.output_length < 0
-            or not 4 <= self.rounds <= 99
+        snapshot = _snapshot_config(self)
+        for name in (
+            "chunk_bits",
+            "alphabet",
+            "output_length",
+            "secret_key",
+            "rounds",
+            "description",
+            "chunk_warn_ratio",
+            "chunk_error_ratio",
         ):
-            raise FeistelConfigError("invalid width, output length or rounds")
-        object.__setattr__(self, "chunk_bits", tuple(self.chunk_bits))
-        register_config(self, NativeCipher())
+            object.__setattr__(self, name, getattr(snapshot, name))
+        try:
+            _validate_native_config(*_native_config_args(snapshot))
+        except OverflowError as error:
+            raise FeistelConfigError("configuration value too large") from error
 
 
 def register_config(config: FeistelConfigProtocol, cipher: NativeCipher) -> None:
-    """Register a validated configuration, translating native overflows."""
+    """Register an owned configuration snapshot, translating native overflows."""
+    snapshot = _snapshot_config(config)
     try:
-        cipher.add_config(
-            list(config.chunk_bits),
-            [ord(char) for char in config.alphabet],
-            config.output_length,
-            config.secret_key,
-            config.rounds,
-            config.description,
-            config.chunk_warn_ratio,
-            config.chunk_error_ratio,
-        )
+        cipher.add_config(*_native_config_args(snapshot))
     except OverflowError as error:
         raise FeistelConfigError("configuration value too large") from error

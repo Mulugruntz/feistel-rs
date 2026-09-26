@@ -42,6 +42,18 @@ assert len(encoded) == 6
 assert cipher.decode(encoded, num_chunks=2) == (17, 93)
 ```
 
+Chunks are packed most-significant first before the Feistel permutation. The
+first chunk uses the upper five bits; shifting it left by seven leaves room
+for the second chunk:
+
+```python
+packed = (17 << 7) | 93
+assert packed == 2_269
+```
+
+The identifier is the fixed-length alphabet encoding of the permuted value,
+not a direct encoding of `packed`.
+
 `FeistelConfig` takes nonempty `chunk_bits` of nonnegative widths with a
 positive even total; `alphabet` must contain at least two distinct code points
 and no duplicates. `output_length` must be at least four and provide sufficient
@@ -87,8 +99,11 @@ logs. Do not put secret keys in descriptions or logs.
 
 Keep the original alphabet, widths, rounds, output length and exact key,
 including any environment-specific key value, to read existing identifiers.
-To expand a format, add a configuration with a different output-length and
-chunk-count lookup key and retain the old one. Decode deliberately accepts
+Never widen or otherwise edit a format in place: the same identifier would then
+decode to different chunks. To expand a format, register a new configuration
+with a different output-length and chunk-count lookup key, keep the old
+configuration registered for reads, and select the new format for writes with
+its `encoding_length`. Decode deliberately accepts
 noncanonical alphabet strings whose numeric value exceeds the block domain,
 discarding the excess bits; re-encoding may yield a different string.
 

@@ -3,6 +3,7 @@
 import logging
 import sys
 from collections.abc import Iterable
+from typing import Literal, overload
 
 from feistelcipher._config import FeistelConfig as DataclassConfig
 from feistelcipher._config import FeistelConfigProtocol, register_config
@@ -61,17 +62,7 @@ class FeistelCipher:
         """
         if not isinstance(config, FeistelConfigProtocol):
             raise TypeError("config must provide all FeistelConfigProtocol fields")
-        validated = DataclassConfig(
-            config.chunk_bits,
-            config.alphabet,
-            config.output_length,
-            config.secret_key,
-            config.rounds,
-            config.description,
-            config.chunk_warn_ratio,
-            config.chunk_error_ratio,
-        )
-        register_config(validated, self._cipher)
+        register_config(config, self._cipher)
 
     def encode(self, *chunks: int, encoding_length: int) -> str:
         """Encode integer chunks as a deterministic identifier.
@@ -126,13 +117,15 @@ class FeistelCipher:
         ) in events:
             _logger.log(
                 logging.ERROR if is_error else logging.WARNING,
-                "chunk %d value %s width %d utilization %s threshold %s description %s",
+                "format %s chunk %d value %s uses %.2f%% of its %d-bit capacity "
+                "(threshold %.2f%%); add a wider format for new identifiers, "
+                "keeping this format unchanged",
+                description,
                 index,
                 int(value, 16),
+                utilization * 100,
                 width,
-                utilization,
-                threshold,
-                description,
+                threshold * 100,
             )
         if error is not None:
             raise error
@@ -140,6 +133,25 @@ class FeistelCipher:
             raise FeistelEncodeError("chunk must be nonnegative")
         assert output is not None
         return "".join(map(chr, output))
+
+    @overload
+    def decode(self, encoded: str, *, num_chunks: Literal[1]) -> tuple[int]: ...
+
+    @overload
+    def decode(self, encoded: str, *, num_chunks: Literal[2]) -> tuple[int, int]: ...
+
+    @overload
+    def decode(
+        self, encoded: str, *, num_chunks: Literal[3]
+    ) -> tuple[int, int, int]: ...
+
+    @overload
+    def decode(
+        self, encoded: str, *, num_chunks: Literal[4]
+    ) -> tuple[int, int, int, int]: ...
+
+    @overload
+    def decode(self, encoded: str, *, num_chunks: int) -> tuple[int, ...]: ...
 
     def decode(self, encoded: str, *, num_chunks: int) -> tuple[int, ...]:
         """Decode an identifier into its original integer chunks.
