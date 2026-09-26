@@ -1,3 +1,4 @@
+from dataclasses import is_dataclass
 from importlib import resources
 
 import feistelcipher
@@ -7,6 +8,11 @@ def test_distribution_contains_typing_files() -> None:
     package = resources.files(feistelcipher)
     assert package.joinpath("py.typed").is_file()
     assert package.joinpath("_core.pyi").is_file()
+
+
+def test_public_config_is_the_stable_dataclass() -> None:
+    assert is_dataclass(feistelcipher.FeistelConfig)
+    assert feistelcipher.FeistelConfig.__dataclass_params__.frozen
 
 
 def test_public_api_compatibility_vector() -> None:

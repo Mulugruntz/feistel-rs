@@ -5,20 +5,14 @@ import sys
 from collections.abc import Iterable
 from typing import Literal, overload
 
-from feistelcipher._config import FeistelConfig as DataclassConfig
-from feistelcipher._config import FeistelConfigProtocol, register_config
+from feistelcipher._config import FeistelConfig, register_config
 from feistelcipher._core import (
     FeistelDecodeError,
     FeistelEncodeError,
     NativeCipher,
 )
 
-try:
-    from feistelcipher._pydantic_config import FeistelConfig
-except ModuleNotFoundError as error:
-    if error.name != "pydantic":
-        raise
-    FeistelConfig = DataclassConfig
+__all__ = ["FeistelCipher", "FeistelConfig"]
 
 _logger = logging.getLogger("feistelcipher")
 
@@ -31,7 +25,7 @@ class FeistelCipher:
     created with them still need to be decoded.
     """
 
-    def __init__(self, configs: Iterable[FeistelConfigProtocol] = ()) -> None:
+    def __init__(self, configs: Iterable[FeistelConfig] = ()) -> None:
         """Create a cipher and register its initial configurations.
 
         Args:
@@ -39,8 +33,7 @@ class FeistelCipher:
                 cipher that can be populated with :meth:`add_config`.
 
         Raises:
-            TypeError: If an item does not provide the required fields or has
-                a field of an incompatible type.
+            TypeError: If an item is not a ``FeistelConfig`` instance.
             FeistelConfigError: If a configuration is invalid or duplicates
                 another configuration's output-length and chunk-count key.
         """
@@ -48,20 +41,19 @@ class FeistelCipher:
         for config in configs:
             self.add_config(config)
 
-    def add_config(self, config: FeistelConfigProtocol) -> None:
+    def add_config(self, config: FeistelConfig) -> None:
         """Register a format configuration.
 
         Args:
             config: Format to add to this cipher.
 
         Raises:
-            TypeError: If ``config`` lacks a required field or has a field of
-                an incompatible type.
+            TypeError: If ``config`` is not a ``FeistelConfig`` instance.
             FeistelConfigError: If the format is invalid or its output-length
                 and chunk-count key is already registered.
         """
-        if not isinstance(config, FeistelConfigProtocol):
-            raise TypeError("config must provide all FeistelConfigProtocol fields")
+        if not isinstance(config, FeistelConfig):
+            raise TypeError("config must be a FeistelConfig instance")
         register_config(config, self._cipher)
 
     def encode(self, *chunks: int, encoding_length: int) -> str:

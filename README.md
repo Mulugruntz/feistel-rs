@@ -14,14 +14,13 @@ with `python -m pip install feistelcipher`, or install a locally built wheel
 with `python -m pip install path/to/feistelcipher.whl`. No release is currently
 promised, and installation from source also needs Rust.
 
-Pydantic integration is optional: install `feistelcipher[pydantic]` to use
-Pydantic 2. When Pydantic is importable, `FeistelConfig` is a frozen Pydantic
-`BaseModel`; otherwise it is a frozen dataclass. Both accept the same arguments,
-perform the same configuration checks, and hide the key in their representation.
-Direct construction uses the same domain exceptions in either case. Pydantic's
-`model_validate` wraps invalid values in its own `ValidationError`.
-Only a missing Pydantic package triggers the fallback; a broken Pydantic install
-is not silently ignored.
+`FeistelConfig` is a frozen dataclass with strict input types: it validates
+configuration values but does not coerce strings or other values into the
+annotated types. Applications that use Pydantic for settings can validate their
+own settings model, then pass its values to `FeistelConfig`; Pydantic is not a
+runtime dependency of this package. If code previously called
+`FeistelConfig.model_validate(...)`, move that call to the application's
+Pydantic settings model and construct `FeistelConfig` from its validated fields.
 
 ## Intended usage
 
@@ -72,11 +71,11 @@ from `FeistelError`, which inherits from `ValueError` for compatibility with
 existing `ValueError` handlers. Incompatible argument types raise `TypeError`.
 Decode returns a tuple even for one chunk.
 
-`FeistelCipher` also accepts any object implementing `FeistelConfigProtocol`:
-provide all eight configuration attributes shown above, including the fields
-with defaults. No inheritance or private registration method is required. The
-cipher validates a snapshot of the fields on registration, so later changes to
-the original object do not alter registered formats.
+`FeistelCipher` accepts `FeistelConfig` instances only. If configuration data
+comes from another class or settings model, validate it at that boundary and
+construct a `FeistelConfig` from its fields before registering it. Construction
+checks the field types and format rules, and copies list-valued `chunk_bits` to
+an immutable tuple.
 
 Before encoding, the cipher checks each chunk's capacity utilization, meaning
 the chunk value divided by `2` raised to that chunk's configured width. A
@@ -97,15 +96,39 @@ logs. Do not put secret keys in descriptions or logs.
 
 ## Format evolution and security
 
-Keep the original alphabet, widths, rounds, output length and exact key,
-including any environment-specific key value, to read existing identifiers.
-Never widen or otherwise edit a format in place: the same identifier would then
-decode to different chunks. To expand a format, register a new configuration
-with a different output-length and chunk-count lookup key, keep the old
-configuration registered for reads, and select the new format for writes with
-its `encoding_length`. Decode deliberately accepts
-noncanonical alphabet strings whose numeric value exceeds the block domain,
-discarding the excess bits; re-encoding may yield a different string.
+### Expand a format without breaking old identifiers
+
+In the toy format above, the second chunk has seven bits, so `127` is its
+largest value. To encode `128` and leave room for growth, give it nine bits.
+The first chunk stays at five bits, so the new block is 14 bits wide (the
+total must be even). Each character in the four-symbol alphabet holds two
+bits, so the new format needs seven characters instead of six.
+
+```python
+wider_config = FeistelConfig(
+    chunk_bits=(5, 9),
+    alphabet=config.alphabet,
+    output_length=7,
+    secret_key=config.secret_key,
+)
+cipher.add_config(wider_config)
+
+new_id = cipher.encode(17, 128, encoding_length=7)
+assert cipher.decode(new_id, num_chunks=2) == (17, 128)
+assert cipher.decode(encoded, num_chunks=2) == (17, 93)  # Old six-character ID
+```
+
+Keep both configurations registered. New writes choose seven characters
+explicitly; reads use the identifier's length and `num_chunks` to find the
+right format. Don't edit the old format in place: reading IDs already issued
+requires the original alphabet order, widths, rounds, output length and exact
+key, including any environment-specific key value.
+
+### Security and noncanonical identifiers
+
+Decode deliberately accepts noncanonical alphabet strings whose numeric value
+exceeds the block domain, discarding the excess bits; re-encoding may yield a
+different string.
 
 This is deterministic reversible obfuscation, **not authenticated encryption**.
 Equal inputs produce equal identifiers, small domains can be enumerated, and
@@ -121,11 +144,9 @@ Install `uv`, a Rust toolchain, and Python 3.14, then run:
 ```sh
 uv sync --python 3.14
 uv run pytest --cov=feistelcipher --cov-report=term-missing
-uv sync --python 3.14 --extra pydantic
 uv run --no-sync ruff format --check src/feistelcipher tests
 uv run --no-sync ruff check src/feistelcipher tests
 uv run --no-sync ty check src/feistelcipher tests
-uv run --no-sync pytest --cov=feistelcipher --cov-report=term-missing
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test

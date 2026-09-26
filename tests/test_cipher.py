@@ -1,5 +1,5 @@
 import logging
-from typing import Any, ClassVar, NotRequired, TypedDict, cast
+from typing import Any, NotRequired, TypedDict, cast
 
 import pytest
 
@@ -139,39 +139,13 @@ def test_errors_and_selection() -> None:
         cipher.decode("00000", num_chunks=1 << 100)
 
 
-def test_registration_snapshots_mutable_protocol_fields() -> None:
-    class MutableConfig:
-        chunk_bits: ClassVar[list[int]] = [8, 8]
-        alphabet = "0123456789ABCDEF"
-        output_length = 4
-        secret_key = b"key"
-        rounds = 4
-        description = "mutable protocol"
-        chunk_warn_ratio = 1.0
-        chunk_error_ratio = 1.0
+def test_registration_rejects_non_config_objects() -> None:
+    config = cast(Any, object())
 
-    config = MutableConfig()
-    cipher = FeistelCipher()
-    cipher.add_config(cast(Any, config))
-    config.chunk_bits[:] = [4, 12]
-
-    encoded = cipher.encode(200, 30, encoding_length=4)
-    assert cipher.decode(encoded, num_chunks=2) == (200, 30)
-
-
-def test_registration_rejects_incompatible_protocol_field_types() -> None:
-    class InvalidConfig:
-        chunk_bits: ClassVar[list[int]] = [8, 8]
-        alphabet = "0123456789ABCDEF"
-        output_length = "4"
-        secret_key = b"key"
-        rounds = 4
-        description = "invalid protocol"
-        chunk_warn_ratio = 1.0
-        chunk_error_ratio = 1.0
-
-    with pytest.raises(TypeError, match="output_length and rounds"):
-        FeistelCipher().add_config(cast(Any, InvalidConfig()))
+    with pytest.raises(TypeError, match="FeistelConfig instance"):
+        FeistelCipher([config])
+    with pytest.raises(TypeError, match="FeistelConfig instance"):
+        FeistelCipher().add_config(config)
 
 
 def test_impossible_huge_width_fails_without_building_capacity_target() -> None:
