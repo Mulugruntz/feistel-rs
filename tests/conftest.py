@@ -3,8 +3,8 @@ import pytest
 from feistelcipher import FeistelCipher, FeistelConfig
 
 
-@pytest.fixture
-def standard_config() -> FeistelConfig:
+@pytest.fixture(name="standard_config")
+def fixture_standard_config() -> FeistelConfig:
     return FeistelConfig(
         chunk_bits=(4, 4),
         alphabet="0123456789",
@@ -13,18 +13,18 @@ def standard_config() -> FeistelConfig:
     )
 
 
-@pytest.fixture
-def empty_cipher() -> FeistelCipher:
+@pytest.fixture(name="empty_cipher")
+def fixture_empty_cipher() -> FeistelCipher:
     return FeistelCipher()
 
 
-@pytest.fixture
-def registered_cipher(standard_config: FeistelConfig) -> FeistelCipher:
+@pytest.fixture(name="registered_cipher")
+def fixture_registered_cipher(standard_config: FeistelConfig) -> FeistelCipher:
     return FeistelCipher([standard_config])
 
 
-@pytest.fixture
-def legacy_configs() -> list[FeistelConfig]:
+@pytest.fixture(name="legacy_configs")
+def fixture_legacy_configs() -> list[FeistelConfig]:
     alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZ"
     return [
         FeistelConfig(
@@ -42,13 +42,13 @@ def legacy_configs() -> list[FeistelConfig]:
     ]
 
 
-@pytest.fixture
-def legacy_cipher(legacy_configs: list[FeistelConfig]) -> FeistelCipher:
+@pytest.fixture(name="legacy_cipher")
+def fixture_legacy_cipher(legacy_configs: list[FeistelConfig]) -> FeistelCipher:
     return FeistelCipher(legacy_configs)
 
 
-@pytest.fixture
-def padded_config() -> FeistelConfig:
+@pytest.fixture(name="padded_config")
+def fixture_padded_config() -> FeistelConfig:
     return FeistelConfig(
         chunk_bits=(4, 4),
         alphabet="0123456789ABCDEF",
@@ -58,21 +58,21 @@ def padded_config() -> FeistelConfig:
     )
 
 
-@pytest.fixture
-def padded_cipher(padded_config: FeistelConfig) -> FeistelCipher:
+@pytest.fixture(name="padded_cipher")
+def fixture_padded_cipher(padded_config: FeistelConfig) -> FeistelCipher:
     return FeistelCipher([padded_config])
 
 
-@pytest.fixture
-def small_domain_cipher() -> FeistelCipher:
+@pytest.fixture(name="small_domain_cipher")
+def fixture_small_domain_cipher() -> FeistelCipher:
     config = FeistelConfig(
         chunk_bits=(2, 2), alphabet="01", output_length=4, secret_key=b""
     )
     return FeistelCipher([config])
 
 
-@pytest.fixture
-def wide_cipher() -> FeistelCipher:
+@pytest.fixture(name="wide_cipher")
+def fixture_wide_cipher() -> FeistelCipher:
     config = FeistelConfig(
         chunk_bits=(0, 520),
         alphabet="0\ud800😀1",
@@ -82,8 +82,8 @@ def wide_cipher() -> FeistelCipher:
     return FeistelCipher([config])
 
 
-@pytest.fixture
-def capacity_config() -> FeistelConfig:
+@pytest.fixture(name="capacity_config")
+def fixture_capacity_config() -> FeistelConfig:
     return FeistelConfig(
         chunk_bits=(4, 4),
         alphabet="0123456789",
@@ -95,13 +95,13 @@ def capacity_config() -> FeistelConfig:
     )
 
 
-@pytest.fixture
-def capacity_cipher(capacity_config: FeistelConfig) -> FeistelCipher:
+@pytest.fixture(name="capacity_cipher")
+def fixture_capacity_cipher(capacity_config: FeistelConfig) -> FeistelCipher:
     return FeistelCipher([capacity_config])
 
 
-@pytest.fixture
-def maximum_width_cipher() -> FeistelCipher:
+@pytest.fixture(name="maximum_width_cipher")
+def fixture_maximum_width_cipher() -> FeistelCipher:
     config = FeistelConfig(
         chunk_bits=(54,),
         alphabet="0123456789ABCDEF",
