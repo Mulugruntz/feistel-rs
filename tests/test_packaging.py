@@ -2,27 +2,32 @@ from dataclasses import is_dataclass
 from importlib import resources
 
 import feistelcipher
+from feistelcipher import FeistelCipher
 
 
-def test_distribution_contains_typing_files() -> None:
+def test_distribution_contains_typing_marker() -> None:
     package = resources.files(feistelcipher)
+
     assert package.joinpath("py.typed").is_file()
+
+
+def test_distribution_contains_core_stub() -> None:
+    package = resources.files(feistelcipher)
+
     assert package.joinpath("_core.pyi").is_file()
 
 
-def test_public_config_is_the_stable_dataclass() -> None:
+def test_public_config_is_dataclass() -> None:
     assert is_dataclass(feistelcipher.FeistelConfig)
+
+
+def test_public_config_is_frozen() -> None:
     assert feistelcipher.FeistelConfig.__dataclass_params__.frozen
 
 
-def test_public_api_compatibility_vector() -> None:
-    config = feistelcipher.FeistelConfig(
-        chunk_bits=(11, 19),
-        alphabet="123456789ABCDEFGHJKLMNPQRSTUVWXYZ",
-        output_length=6,
-        secret_key=b"This key is a sentence for static that does not need to be secret.",
-        rounds=4,
-    )
-    cipher = feistelcipher.FeistelCipher([config])
-    assert cipher.encode(42, 12345, encoding_length=6) == "MWS8HC"
-    assert cipher.decode("MWS8HC", num_chunks=2) == (42, 12345)
+def test_public_api_encodes_compatibility_vector(legacy_cipher: FeistelCipher) -> None:
+    assert legacy_cipher.encode(42, 12345, encoding_length=6) == "MWS8HC"
+
+
+def test_public_api_decodes_compatibility_vector(legacy_cipher: FeistelCipher) -> None:
+    assert legacy_cipher.decode("MWS8HC", num_chunks=2) == (42, 12345)
