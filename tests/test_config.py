@@ -3,7 +3,7 @@ from typing import Any, cast
 
 import pytest
 
-from feistelcipher import FeistelConfig, FeistelConfigError
+from feistel import FeistelConfig, FeistelConfigError
 
 VALID_OPTIONS = {
     "chunk_bits": (4, 4),

@@ -2,7 +2,7 @@ from typing import Any, cast
 
 import pytest
 
-from feistelcipher import (
+from feistel import (
     FeistelCipher,
     FeistelConfig,
     FeistelConfigError,

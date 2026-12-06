@@ -1,5 +1,5 @@
 [project]
-name = "feistelcipher"
+name = "feistel-rs"
 version = "0.1.0"
 description = "Reversible integer identifier encoding with a Rust extension"
 license = "MIT"
@@ -22,8 +22,8 @@ dev = [
 ]
 
 [tool.maturin]
-module-name = "feistelcipher._core"
-python-packages = ["feistelcipher"]
+module-name = "feistel._core"
+python-packages = ["feistel"]
 python-source = "src"
 
 [tool.uv]
@@ -37,7 +37,7 @@ build-backend = "maturin"
 testpaths = ["tests"]
 
 [tool.coverage.run]
-source = ["feistelcipher"]
+source = ["feistel"]
 
 [tool.coverage.report]
 fail_under = 80
