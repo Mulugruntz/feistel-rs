@@ -2,6 +2,8 @@
 name = "feistelcipher"
 version = "0.1.0"
 description = "Reversible integer identifier encoding with a Rust extension"
+license = "MIT"
+license-files = ["LICENSE"]
 readme = "README.md"
 authors = [
     { name = "Samuel Giffard", email = "samuel@giffard.co" }

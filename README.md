@@ -165,11 +165,10 @@ does not require Rust; building the source distribution does.
 The committed `uv.lock` and `Cargo.lock` files pin development dependencies.
 The Rust crate exposes an `rlib` target; its standalone API still needs release
 validation.
-No license has been selected; obtain the copyright holder's choice before
-redistribution or publication.
+The project is licensed under the MIT License; see [`LICENSE`](LICENSE).
 
-For a release, first complete and validate both APIs, select a license,
-choose and review a version in both manifests, and rerun all gates
+For a release, first complete and validate both APIs, choose and review a
+version in both manifests, and rerun all gates
 and artifact smoke tests. Review the wheel and source distribution before
 publishing explicitly, for example with `uv publish dist/*`; provide credentials
 through the publishing environment, never in the repository. CI does not
