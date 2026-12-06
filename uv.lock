@@ -90,7 +90,7 @@ wheels = [
 
 [[package]]
 name = "feistel-rs"
-version = "0.1.0"
+version = "1.0.0"
 source = { editable = "." }
 
 [package.dev-dependencies]
@@ -108,7 +108,7 @@ dev = [
 [package.metadata.requires-dev]
 dev = [
     { name = "hypothesis", specifier = ">=6.120,<7" },
-    { name = "maturin", specifier = ">=1.8,<2" },
+    { name = "maturin", specifier = ">=1.9.3,<2" },
     { name = "pytest", specifier = ">=8,<10" },
     { name = "pytest-cov", specifier = ">=6,<8" },
     { name = "ruff", specifier = ">=0.11,<1" },
