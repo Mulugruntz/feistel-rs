@@ -1,18 +1,24 @@
-# FeistelCipher
+# feistel-rs
 
-**Status: under development.** The API and wire format have not yet been
-validated for release. Do not rely on this package for existing identifiers
-until the compatibility and distribution tests pass.
+[![feistel-rs 1.0.0](https://img.shields.io/badge/feistel--rs-1.0.0-blue)](https://github.com/Mulugruntz/feistel-rs)
+[![PyPI version](https://img.shields.io/pypi/v/feistel-rs?label=PyPI)](https://pypi.org/project/feistel-rs/)
+
+Turn one or more integers into a fixed-length string and back using a
+Rust-backed Feistel network.
+
+**Release status:** This branch prepares version `1.0.0`. The PyPI badge
+shows the latest published version, if available. Before switching an existing
+application, verify compatibility with its actual formats and keys.
 
 ## Installation and compatibility
 
 The Python metadata requires Python 3.14 or newer. CI is configured to exercise
 Python 3.14 on Linux, macOS and Windows; later Python versions and platform
 architectures are not yet verified. Building from source needs a current stable
-Rust toolchain supporting edition 2024 and Maturin. Install a published wheel
-with `python -m pip install feistel-rs`, or install a locally built wheel
-from `dist/` using `python -m pip install <wheel-file>`. No release is currently
-promised, and installation from source also needs Rust.
+Rust toolchain supporting edition 2024 and Maturin. Once published on PyPI,
+install with `python -m pip install feistel-rs`. Before publication, run
+`uv build` and install the resulting wheel from `dist/` with
+`python -m pip install <wheel-file>`.
 
 `FeistelConfig` is a frozen dataclass with strict input types: it validates
 configuration values but does not coerce strings or other values into the
@@ -173,9 +179,9 @@ The Rust crate exposes an `rlib` target; its standalone API still needs release
 validation.
 The project is licensed under the MIT License; see [`LICENSE`](LICENSE).
 
-For a release, first complete and validate both APIs, choose and review a
-version in both manifests, and rerun all gates
-and artifact smoke tests. Review the wheel and source distribution before
-publishing explicitly, for example with `uv publish dist/*`; provide credentials
-through the publishing environment, never in the repository. CI does not
-publish automatically.
+Before publishing, confirm the version matches in both manifests and lockfiles,
+rerun the checks on the release commit, and smoke-test the exact wheels and
+source distribution you intend to upload. Publish the reviewed artifacts
+explicitly, for example with `uv publish dist/*`, using credentials from the
+publishing environment, never from the repository. CI does not publish
+automatically.

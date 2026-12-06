@@ -1,6 +1,6 @@
 [project]
 name = "feistel-rs"
-version = "0.1.0"
+version = "1.0.0"
 description = "Reversible integer identifier encoding with a Rust extension"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -14,7 +14,7 @@ dependencies = []
 [dependency-groups]
 dev = [
     "hypothesis>=6.120,<7",
-    "maturin>=1.8,<2",
+    "maturin>=1.9.3,<2",
     "pytest>=8,<10",
     "pytest-cov>=6,<8",
     "ruff>=0.11,<1",
@@ -31,7 +31,7 @@ features = ["extension-module"]
 cache-keys = [{ file = "pyproject.toml" }, { file = "src/**/*.rs" }, { file = "Cargo.toml" }, { file = "Cargo.lock" }]
 
 [build-system]
-requires = ["maturin>=1.0,<2.0"]
+requires = ["maturin>=1.9.3,<2"]
 build-backend = "maturin"
 
 [tool.pytest.ini_options]
