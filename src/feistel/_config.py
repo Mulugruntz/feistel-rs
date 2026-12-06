@@ -2,8 +2,8 @@
 
 from dataclasses import dataclass, field
 
-from feistelcipher._core import FeistelConfigError, NativeCipher
-from feistelcipher._core import _validate_config as _validate_native_config
+from feistel._core import FeistelConfigError, NativeCipher
+from feistel._core import _validate_config as _validate_native_config
 
 
 @dataclass(frozen=True)

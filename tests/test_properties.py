@@ -2,7 +2,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from feistelcipher import FeistelCipher, FeistelConfig, FeistelEncodeError
+from feistel import FeistelCipher, FeistelConfig, FeistelEncodeError
 
 _ALPHABETS = ("01", "wxyz", "abcde", "0123456789", "éα😀Z")
 

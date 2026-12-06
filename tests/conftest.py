@@ -1,6 +1,6 @@
 import pytest
 
-from feistelcipher import FeistelCipher, FeistelConfig
+from feistel import FeistelCipher, FeistelConfig
 
 
 @pytest.fixture(name="standard_config")

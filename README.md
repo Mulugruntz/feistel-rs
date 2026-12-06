@@ -10,8 +10,8 @@ The Python metadata requires Python 3.14 or newer. CI is configured to exercise
 Python 3.14 on Linux, macOS and Windows; later Python versions and platform
 architectures are not yet verified. Building from source needs a current stable
 Rust toolchain supporting edition 2024 and Maturin. Install a published wheel
-with `python -m pip install feistelcipher`, or install a locally built wheel
-with `python -m pip install path/to/feistelcipher.whl`. No release is currently
+with `python -m pip install feistel-rs`, or install a locally built wheel
+from `dist/` using `python -m pip install <wheel-file>`. No release is currently
 promised, and installation from source also needs Rust.
 
 `FeistelConfig` is a frozen dataclass with strict input types: it validates
@@ -27,7 +27,7 @@ Pydantic settings model and construct `FeistelConfig` from its validated fields.
 This example uses a toy format with two chunks and a four-character alphabet:
 
 ```python
-from feistelcipher import FeistelCipher, FeistelConfig
+from feistel import FeistelCipher, FeistelConfig
 
 config = FeistelConfig(
     chunk_bits=(5, 7),
@@ -83,7 +83,7 @@ capacity report (sometimes called an event) is a diagnostic record for one
 chunk that has reached a configured threshold. It includes the zero-based
 chunk index, value, width, utilization, threshold, and configuration
 description. Python does not return these records: it writes them to the
-`feistelcipher` logger. A chunk that reaches the error threshold gets an
+`feistel` logger. A chunk that reaches the error threshold gets an
 error-level log; otherwise, one that reaches the warning threshold gets a
 warning-level log. Threshold checks are inclusive, and the error threshold
 takes precedence if both are reached.
@@ -143,10 +143,10 @@ Install `uv`, a Rust toolchain, and Python 3.14, then run:
 
 ```sh
 uv sync --python 3.14
-uv run pytest --cov=feistelcipher --cov-report=term-missing
-uv run --no-sync ruff format --check src/feistelcipher tests
-uv run --no-sync ruff check src/feistelcipher tests
-uv run --no-sync ty check src/feistelcipher tests
+uv run pytest --cov=feistel --cov-report=term-missing
+uv run --no-sync ruff format --check src/feistel tests
+uv run --no-sync ruff check src/feistel tests
+uv run --no-sync ty check src/feistel tests
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test

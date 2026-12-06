@@ -2,7 +2,7 @@ import logging
 
 import pytest
 
-from feistelcipher import FeistelCipher, FeistelEncodeError
+from feistel import FeistelCipher, FeistelEncodeError
 
 
 def test_capacity_thresholds_select_warning_and_error_levels(

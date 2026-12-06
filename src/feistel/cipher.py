@@ -5,8 +5,8 @@ import sys
 from collections.abc import Iterable
 from typing import Literal, overload
 
-from feistelcipher._config import FeistelConfig, register_config
-from feistelcipher._core import (
+from feistel._config import FeistelConfig, register_config
+from feistel._core import (
     FeistelDecodeError,
     FeistelEncodeError,
     NativeCipher,
@@ -14,7 +14,7 @@ from feistelcipher._core import (
 
 __all__ = ["FeistelCipher", "FeistelConfig"]
 
-_logger = logging.getLogger("feistelcipher")
+_logger = logging.getLogger("feistel")
 
 
 class FeistelCipher:
@@ -62,7 +62,7 @@ class FeistelCipher:
         A capacity report is a diagnostic record created when a chunk's
         utilization reaches a configured threshold. Utilization is the chunk
         value divided by ``2**width``. Reports are written to the
-        ``feistelcipher`` logger: warning-threshold reports use warning level,
+        ``feistel`` logger: warning-threshold reports use warning level,
         and error-threshold reports use error level. An error-level report is
         still only a log record; it is not itself an exception or an
         unsuccessful encoding.

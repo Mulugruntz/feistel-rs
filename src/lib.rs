@@ -4,15 +4,15 @@ use num_bigint::BigUint;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-pyo3::create_exception!(_core, FeistelError, PyValueError);
-pyo3::create_exception!(_core, FeistelConfigError, FeistelError);
-pyo3::create_exception!(_core, FeistelEncodeError, FeistelError);
-pyo3::create_exception!(_core, FeistelDecodeError, FeistelError);
+pyo3::create_exception!(feistel._core, FeistelError, PyValueError);
+pyo3::create_exception!(feistel._core, FeistelConfigError, FeistelError);
+pyo3::create_exception!(feistel._core, FeistelEncodeError, FeistelError);
+pyo3::create_exception!(feistel._core, FeistelDecodeError, FeistelError);
 
 type Event = (usize, String, usize, f64, f64, String, bool);
 type EncodeResult = (Option<Vec<u32>>, Option<Py<PyAny>>, Vec<Event>);
 
-#[pyclass]
+#[pyclass(module = "feistel._core")]
 struct NativeCipher {
     cipher: core::Cipher,
 }
