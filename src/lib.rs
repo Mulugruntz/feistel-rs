@@ -148,3 +148,139 @@ fn _core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     )?;
     Ok(())
 }
+
+#[cfg(test)]
+mod adapter_tests {
+    use super::*;
+
+    #[test]
+    fn python_adapter_registers_and_maps_configurations() {
+        Python::initialize();
+        Python::attach(|py| -> PyResult<()> {
+            let module = PyModule::new(py, "_core")?;
+            _core(&module)?;
+
+            let validate = module.getattr("_validate_config")?;
+            validate.call1((
+                vec![2usize, 2],
+                vec![48u32, 49],
+                4usize,
+                b"adapter test key".to_vec(),
+                4u8,
+                "adapter test",
+                0.25f64,
+                0.5f64,
+            ))?;
+            let invalid_config = validate
+                .call1((
+                    vec![3usize],
+                    vec![48u32, 49],
+                    4usize,
+                    b"adapter test key".to_vec(),
+                    4u8,
+                    "adapter test",
+                    0.25f64,
+                    0.5f64,
+                ))
+                .unwrap_err();
+            assert!(invalid_config.is_instance_of::<FeistelConfigError>(py));
+
+            let cipher = module.getattr("NativeCipher")?.call0()?;
+            cipher.call_method1(
+                "add_config",
+                (
+                    vec![2usize, 2],
+                    vec![48u32, 49],
+                    4usize,
+                    b"adapter test key".to_vec(),
+                    4u8,
+                    "adapter test",
+                    0.25f64,
+                    0.5f64,
+                ),
+            )?;
+            let invalid_registration = cipher
+                .call_method1(
+                    "add_config",
+                    (
+                        vec![3usize],
+                        vec![48u32, 49],
+                        4usize,
+                        b"adapter test key".to_vec(),
+                        4u8,
+                        "adapter test",
+                        0.25f64,
+                        0.5f64,
+                    ),
+                )
+                .unwrap_err();
+            assert!(invalid_registration.is_instance_of::<FeistelConfigError>(py));
+
+            let result = cipher.call_method1("encode", (vec!["1", "2"], 4usize))?;
+            assert!(result.get_item(1)?.is_none());
+            let encoded = result
+                .get_item(0)?
+                .extract::<Option<Vec<u32>>>()?
+                .expect("successful encode has output");
+            let events = result
+                .get_item(2)?
+                .extract::<Vec<(usize, String, usize, f64, f64, String, bool)>>()?;
+            assert_eq!(
+                events,
+                vec![
+                    (
+                        0,
+                        "1".to_owned(),
+                        2,
+                        0.25,
+                        0.25,
+                        "adapter test".to_owned(),
+                        false
+                    ),
+                    (
+                        1,
+                        "2".to_owned(),
+                        2,
+                        0.5,
+                        0.5,
+                        "adapter test".to_owned(),
+                        true
+                    ),
+                ]
+            );
+            let decoded = cipher
+                .call_method1("decode", (encoded, 2usize))?
+                .extract::<Vec<String>>()?;
+            assert_eq!(decoded, vec!["1", "2"]);
+
+            let malformed_chunk = cipher
+                .call_method1("encode", (vec!["not-hex"], 4usize))
+                .unwrap_err();
+            assert!(malformed_chunk.is_instance_of::<FeistelEncodeError>(py));
+
+            let out_of_range = cipher.call_method1("encode", (vec!["4", "0"], 4usize))?;
+            let out_of_range_error = out_of_range.get_item(1)?;
+            assert!(out_of_range_error.is_instance(&module.getattr("FeistelEncodeError")?)?);
+
+            let invalid_character = cipher
+                .call_method1("decode", (vec![120u32, 48, 48, 48], 2usize))
+                .unwrap_err();
+            assert!(invalid_character.is_instance_of::<FeistelDecodeError>(py));
+
+            let unconfigured = module.getattr("NativeCipher")?.call0()?;
+            let missing_encode = unconfigured.call_method1("encode", (vec!["0"], 4usize))?;
+            assert!(
+                missing_encode
+                    .get_item(1)?
+                    .is_instance(&module.getattr("FeistelConfigError")?)?
+            );
+            let missing_decode = unconfigured
+                .call_method1("decode", (vec![48u32, 48, 48, 48], 1usize))
+                .unwrap_err();
+            assert!(missing_decode.is_instance_of::<FeistelConfigError>(py));
+
+            Ok(())
+        })
+        .unwrap();
+    }
+}

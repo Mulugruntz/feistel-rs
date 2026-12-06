@@ -162,6 +162,12 @@ CI workflow also installs the built wheel and source distribution outside the
 source tree and runs the packaging and public-API smoke tests. Wheel installation
 does not require Rust; building the source distribution does.
 
+Rust tests exercise the PyO3 adapter by embedding Python, so Python 3.14 must be
+installed and discoverable by PyO3 when running `cargo test` or `cargo llvm-cov`.
+If needed, set `PYO3_PYTHON` to the interpreter path. For Python installations
+outside the system library search path, add the directory containing the Python
+shared library to `PATH` on Windows or `LD_LIBRARY_PATH` on Linux.
+
 The committed `uv.lock` and `Cargo.lock` files pin development dependencies.
 The Rust crate exposes an `rlib` target; its standalone API still needs release
 validation.

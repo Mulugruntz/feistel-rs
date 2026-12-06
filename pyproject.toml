@@ -25,6 +25,7 @@ dev = [
 module-name = "feistel._core"
 python-packages = ["feistel"]
 python-source = "src"
+features = ["extension-module"]
 
 [tool.uv]
 cache-keys = [{ file = "pyproject.toml" }, { file = "src/**/*.rs" }, { file = "Cargo.toml" }, { file = "Cargo.lock" }]
