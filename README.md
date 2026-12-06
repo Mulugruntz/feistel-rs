@@ -6,10 +6,6 @@
 Turn one or more integers into a fixed-length string and back using a
 Rust-backed Feistel network.
 
-**Release status:** This branch prepares version `1.0.0`. The PyPI badge
-shows the latest published version, if available. Before switching an existing
-application, verify compatibility with its actual formats and keys.
-
 ## Installation and compatibility
 
 The Python metadata requires Python 3.14 or newer. CI is configured to exercise
